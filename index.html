@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Análise de Obras Públicas - Santarém</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals & Subtle Accents -->
+    <!-- Application Structure Plan: A single-page dashboard application. The structure begins with a high-level summary comparing the three projects on key metrics (cost, duration). Below this, a tab-based navigation allows users to switch between detailed views for each project. Each project view contains a summary, a donut chart for budget breakdown, a Gantt-style timeline chart, and a financial forecast chart. This structure was chosen for usability because it presents a clear overview first (for quick comparison) and then allows for a deep dive into specific projects without leaving the page, which is ideal for data exploration and synthesis. The interactive tabs provide a clean and intuitive user flow. -->
+    <!-- Visualization & Content Choices: 
+        1. Overall Comparison: Report Info -> Total Costs & Durations. Goal -> Compare. Viz -> Bar Chart. Interaction -> Hover for details. Justification -> A bar chart is the most effective way to compare the magnitude of a few key metrics across different categories. Library -> Chart.js.
+        2. Budget Breakdown: Report Info -> Cost per chapter/article. Goal -> Organize/Compare (composition). Viz -> Donut Chart. Interaction -> Hover on segments to see chapter name and value. Justification -> A donut chart clearly shows the proportion of each cost category relative to the total budget. Library -> Chart.js.
+        3. Work Schedule: Report Info -> Task list and durations. Goal -> Change (show process over time). Viz -> Horizontal Bar Chart (Gantt style). Interaction -> None, static view. Justification -> A Gantt-style chart is the standard and most intuitive way to visualize a project timeline and the sequence of tasks. Library -> Chart.js.
+        4. Financial Schedule: Report Info -> Monthly financial forecast. Goal -> Change (show financial flow over time). Viz -> Line Chart. Interaction -> Hover on points to see monthly and cumulative values. Justification -> A line chart effectively displays the trend of financial execution over the project's duration. Library -> Chart.js.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f7f4;
+            color: #4a4a4a;
+        }
+        .tab-active {
+            border-bottom-color: #a58a5c;
+            color: #a58a5c;
+            font-weight: 600;
+        }
+        .tab {
+            border-bottom-color: transparent;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 400px;
+            max-height: 50vh;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div id="cover-page" class="fixed inset-0 bg-[#f8f7f4] z-50 flex items-center justify-center transition-opacity duration-500">
+        <div class="text-center p-8">
+            <h1 class="text-4xl md:text-6xl font-bold text-[#3a3a3a] mb-4">REABILITAÇÃO ENERGÉTICA</h1>
+            <div class="text-lg text-gray-600 space-y-2 mb-8">
+                <p><span class="font-semibold">Cliente:</span> VIVER SANTARÉM</p>
+                <p><span class="font-semibold">Projeto:</span> CCENERGIA</p>
+                <p><span class="font-semibold">Ano:</span> 2025</p>
+            </div>
+            <button onclick="showPasswordScreen()" class="bg-[#a58a5c] text-white font-bold py-3 px-8 rounded-lg shadow-md hover:bg-[#947a51] transition-colors duration-300">
+                Avançar
+            </button>
+        </div>
+    </div>
+
+    <div id="password-page" class="hidden opacity-0 fixed inset-0 bg-[#f8f7f4] z-40 flex items-center justify-center transition-opacity duration-500">
+        <div class="text-center p-8 bg-white rounded-xl shadow-lg w-full max-w-sm">
+            <h2 class="text-2xl font-bold text-[#3a3a3a] mb-2">Acesso Restrito</h2>
+            <p class="text-gray-600 mb-6">Por favor, insira a palavra-passe para continuar.</p>
+            <input type="password" id="password-input" class="w-full px-4 py-2 border border-gray-300 rounded-lg mb-4 text-center" placeholder="Palavra-passe">
+            <button onclick="checkPassword()" class="w-full bg-[#a58a5c] text-white font-bold py-3 px-8 rounded-lg shadow-md hover:bg-[#947a51] transition-colors duration-300">
+                Entrar
+            </button>
+            <p id="password-error" class="text-red-500 mt-4 h-6 hidden">Palavra-passe incorreta.</p>
+        </div>
+    </div>
+
+    <div id="main-content" class="hidden opacity-0 transition-opacity duration-500">
+        <div class="container mx-auto p-4 sm:p-6 lg:p-8">
+            <header class="relative text-center mb-10 pt-12 md:pt-0">
+                 <button onclick="showCover()" class="absolute top-0 left-0 bg-gray-200 text-gray-700 font-bold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors duration-300">
+                    Voltar
+                </button>
+                <h1 class="text-3xl md:text-4xl font-bold text-[#3a3a3a] mb-2">Análise de Obras de Reformulação AVAC</h1>
+                <p class="text-lg text-gray-600">VIVER SANTARÉM - Planeamento e Controlo</p>
+            </header>
+
+            <main>
+                <section id="overview" class="mb-12 bg-white p-6 rounded-xl shadow-sm">
+                    <h2 class="text-2xl font-bold text-[#a58a5c] mb-4 border-b pb-2">Visão Geral Comparativa</h2>
+                    <div class="chart-container h-[450px] max-h-[60vh]">
+                        <canvas id="overviewChart"></canvas>
+                    </div>
+                </section>
+
+                <section id="project-details">
+                    <div class="mb-8 border-b border-gray-200">
+                        <nav class="flex -mb-px space-x-6" aria-label="Tabs">
+                            <button onclick="changeTab('cpxAquatico')" id="tab-cpxAquatico" class="tab tab-active text-lg py-4 px-1 border-b-2 font-medium">Complexo Aquático</button>
+                            <button onclick="changeTab('piscinasSacapeito')" id="tab-piscinasSacapeito" class="tab text-lg py-4 px-1 border-b-2 font-medium text-gray-500 hover:text-gray-700 hover:border-gray-300">Piscinas do Sacapeito</button>
+                            <button onclick="changeTab('navesDesportivas')" id="tab-navesDesportivas" class="tab text-lg py-4 px-1 border-b-2 font-medium text-gray-500 hover:text-gray-700 hover:border-gray-300">Naves Desportivas</button>
+                        </nav>
+                    </div>
+
+                    <div id="content-cpxAquatico" class="space-y-8">
+                        <div>
+                            <h3 class="text-xl font-semibold text-[#3a3a3a] mb-2">Resumo do Projeto</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                                <div class="bg-white p-4 rounded-lg shadow-sm"><p class="text-gray-500">Valor Total</p><p class="text-2xl font-bold text-[#a58a5c]">1.185.821,11 €</p></div>
+                                <div class="bg-white p-4 rounded-lg shadow-sm"><p class="text-gray-500">Duração Estimada</p><p class="text-2xl font-bold text-[#a58a5c]">32 Semanas</p></div>
+                                <div class="bg-white p-4 rounded-lg shadow-sm"><p class="text-gray-500">Complexidade</p><p class="text-2xl font-bold text-[#a58a5c]">Elevada</p></div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                            <div class="bg-white p-6 rounded-xl shadow-sm">
+                                <h4 class="text-lg font-semibold text-center mb-4">Decomposição do Orçamento</h4>
+                                <div class="chart-container h-[400px] max-h-[50vh]">
+                                    <canvas id="budgetChartCpxAquatico"></canvas>
+                                </div>
+                            </div>
+                            <div class="bg-white p-6 rounded-xl shadow-sm">
+                                <h4 class="text-lg font-semibold text-center mb-4">Cronograma Financeiro Mensal</h4>
+                                <div class="chart-container h-[400px] max-h-[50vh]">
+                                    <canvas id="financialChartCpxAquatico"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl shadow-sm">
+                            <h4 class="text-lg font-semibold text-center mb-4">Cronograma de Trabalhos (Semanas)</h4>
+                            <div class="chart-container h-[500px] max-h-[65vh]">
+                                <canvas id="ganttChartCpxAquatico"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="content-piscinasSacapeito" class="hidden space-y-8">
+                        <div>
+                            <h3 class="text-xl font-semibold text-[#3a3a3a] mb-2">Resumo do Projeto</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                                <div class="bg-white p-4 rounded-lg shadow-sm"><p class="text-gray-500">Valor Total</p><p class="text-2xl font-bold text-[#a58a5c]">640.521,51 €</p></div>
+                                <div class="bg-white p-4 rounded-lg shadow-sm"><p class="text-gray-500">Duração Estimada</p><p class="text-2xl font-bold text-[#a58a5c]">24 Semanas</p></div>
+                                <div class="bg-white p-4 rounded-lg shadow-sm"><p class="text-gray-500">Complexidade</p><p class="text-2xl font-bold text-[#a58a5c]">Média</p></div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                            <div class="bg-white p-6 rounded-xl shadow-sm">
+                                <h4 class="text-lg font-semibold text-center mb-4">Decomposição do Orçamento</h4>
+                                <div class="chart-container h-[400px] max-h-[50vh]">
+                                    <canvas id="budgetChartPiscinasSacapeito"></canvas>
+                                </div>
+                            </div>
+                            <div class="bg-white p-6 rounded-xl shadow-sm">
+                                <h4 class="text-lg font-semibold text-center mb-4">Cronograma Financeiro Mensal</h4>
+                                <div class="chart-container h-[400px] max-h-[50vh]">
+                                    <canvas id="financialChartPiscinasSacapeito"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl shadow-sm">
+                            <h4 class="text-lg font-semibold text-center mb-4">Cronograma de Trabalhos (Semanas)</h4>
+                            <div class="chart-container h-[500px] max-h-[65vh]">
+                                <canvas id="ganttChartPiscinasSacapeito"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="content-navesDesportivas" class="hidden space-y-8">
+                         <div>
+                            <h3 class="text-xl font-semibold text-[#3a3a3a] mb-2">Resumo do Projeto</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                                <div class="bg-white p-4 rounded-lg shadow-sm"><p class="text-gray-500">Valor Total</p><p class="text-2xl font-bold text-[#a58a5c]">107.572,08 €</p></div>
+                                <div class="bg-white p-4 rounded-lg shadow-sm"><p class="text-gray-500">Duração Estimada</p><p class="text-2xl font-bold text-[#a58a5c]">12 Semanas</p></div>
+                                <div class="bg-white p-4 rounded-lg shadow-sm"><p class="text-gray-500">Complexidade</p><p class="text-2xl font-bold text-[#a58a5c]">Baixa</p></div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                            <div class="bg-white p-6 rounded-xl shadow-sm">
+                                <h4 class="text-lg font-semibold text-center mb-4">Decomposição do Orçamento</h4>
+                                <div class="chart-container h-[400px] max-h-[50vh]">
+                                    <canvas id="budgetChartNavesDesportivas"></canvas>
+                                </div>
+                            </div>
+                            <div class="bg-white p-6 rounded-xl shadow-sm">
+                                <h4 class="text-lg font-semibold text-center mb-4">Cronograma Financeiro Mensal</h4>
+                                <div class="chart-container h-[400px] max-h-[50vh]">
+                                    <canvas id="financialChartNavesDesportivas"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl shadow-sm">
+                            <h4 class="text-lg font-semibold text-center mb-4">Cronograma de Trabalhos (Semanas)</h4>
+                            <div class="chart-container h-[500px] max-h-[65vh]">
+                                <canvas id="ganttChartNavesDesportivas"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+
+            <footer class="text-center mt-12 text-gray-500 text-sm">
+                <p>CCENERGIA 2025 all rights reserved</p>
+                <p>Produzido por José Coelho</p>
+            </footer>
+        </div>
+    </div>
+
+<script>
+    const projectData = {
+        cpxAquatico: {
+            totalValue: 1185821.11,
+            duration: 32,
+            budget: [
+                { label: 'Trabalhos Preparatórios', value: 14557.14 },
+                { label: 'Construção Civil', value: 2822.45 },
+                { label: 'Redes de Tubagem e Condutas', value: 62016.98 },
+                { label: 'Produção de Energia e Desumidificação', value: 604148.11 },
+                { label: 'Ventilação e Eletrobombas', value: 132709.21 },
+                { label: 'Distribuição de Água e Válvulas', value: 69831.14 },
+                { label: 'GTC e Elétricas', value: 150052.91 },
+                { label: 'Ensaios', value: 2580.52 },
+                { label: 'Manutenção e Documentação', value: 12237.15 }
+            ],
+            gantt: [
+                { label: 'Aprovisionamento', start: 1, end: 16 },
+                { label: 'Trabalhos Preparatórios', start: 1, end: 3 },
+                { label: 'Construção Civil', start: 3, end: 5 },
+                { label: 'Redes Tubagem/Condutas', start: 6, end: 13 },
+                { label: 'Produção Energia', start: 17, end: 20 },
+                { label: 'Ventilação/Bombas', start: 19, end: 21 },
+                { label: 'Distribuição Água', start: 21, end: 24 },
+                { label: 'GTC/Elétricas', start: 25, end: 30 },
+                { label: 'Ensaios', start: 29, end: 30 },
+                { label: 'Documentação Final', start: 31, end: 32 }
+            ],
+            financial: [59291.06, 118582.11, 177873.17, 237164.22, 237164.22, 177873.17, 118582.11, 59291.05]
+        },
+        piscinasSacapeito: {
+            totalValue: 640521.51,
+            duration: 24,
+            budget: [
+                { label: 'Trabalhos Preparatórios', value: 7328.40 },
+                { label: 'Construção Civil', value: 2438.47 },
+                { label: 'Redes de Tubagem e Condutas', value: 30687.55 },
+                { label: 'Produção de Energia e Desumidificação', value: 253136.58 },
+                { label: 'Ventilação e Eletrobombas', value: 134650.19 },
+                { label: 'Distribuição de Água e Válvulas', value: 79554.26 },
+                { label: 'GTC e Elétricas', value: 113339.43 },
+                { label: 'Ensaios', value: 2275.90 },
+                { label: 'Manutenção e Documentação', value: 9835.16 }
+            ],
+            gantt: [
+                { label: 'Aprovisionamento', start: 1, end: 12 },
+                { label: 'Trabalhos Preparatórios', start: 1, end: 2 },
+                { label: 'Construção Civil', start: 2, end: 3 },
+                { label: 'Redes Tubagem/Condutas', start: 5, end: 10 },
+                { label: 'Produção Energia', start: 13, end: 15 },
+                { label: 'Ventilação/Bombas', start: 15, end: 17 },
+                { label: 'Distribuição Água', start: 17, end: 20 },
+                { label: 'GTC/Elétricas', start: 21, end: 25 },
+                { label: 'Ensaios', start: 24, end: 25 },
+                { label: 'Documentação Final', start: 24, end: 25 }
+            ],
+            financial: [64052.15, 96078.23, 160130.38, 160130.38, 96078.23, 64052.14]
+        },
+        navesDesportivas: {
+            totalValue: 107572.08,
+            duration: 12,
+            budget: [
+                { label: 'Trabalhos Preparatórios', value: 7417.38 },
+                { label: 'Produção AQS e Aquecimento', value: 38923.34 },
+                { label: 'Redes de Tubagem', value: 4895.51 },
+                { label: 'Redes de Condutas', value: 4681.76 },
+                { label: 'Elétricas e Controlo Local', value: 26462.24 },
+                { label: 'Comando Central', value: 19476.63 },
+                { label: 'Ensaios', value: 1315.06 },
+                { label: 'Manutenção e Documentação', value: 6222.07 }
+            ],
+            gantt: [
+                { label: 'Trabalhos Preparatórios', start: 1, end: 2 },
+                { label: 'Produção AQS', start: 3, end: 6 },
+                { label: 'Redes Tubagem', start: 5, end: 7 },
+                { label: 'Redes Condutas', start: 7, end: 8 },
+                { label: 'Elétricas Local', start: 8, end: 10 },
+                { label: 'Comando Central', start: 9, end: 11 },
+                { label: 'Ensaios', start: 11, end: 11 },
+                { label: 'Documentação Final', start: 12, end: 12 }
+            ],
+            financial: [32271.62, 43028.83, 32271.63]
+        }
+    };
+
+    const palette = {
+        primary: 'rgba(165, 138, 92, 0.8)',
+        primaryLight: 'rgba(165, 138, 92, 0.5)',
+        secondary: 'rgba(90, 90, 90, 0.8)',
+        secondaryLight: 'rgba(90, 90, 90, 0.5)',
+        tertiary: 'rgba(180, 180, 180, 0.8)',
+        tertiaryLight: 'rgba(180, 180, 180, 0.5)',
+        accent: 'rgba(211, 196, 164, 0.8)',
+        backgrounds: ['#d3c4a4', '#b4b4b4', '#a58a5c', '#5a5a5a', '#f8f7f4', '#e8e2d6', '#c8c0aa', '#8a826c']
+    };
+    
+    let chartInstances = {};
+
+    const defaultChartOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'bottom',
+                labels: {
+                    color: '#4a4a4a',
+                    font: { size: 12 }
+                }
+            },
+            tooltip: {
+                callbacks: {
+                    title: function(tooltipItems) {
+                        const item = tooltipItems[0];
+                        let label = item.chart.data.labels[item.dataIndex];
+                        if (Array.isArray(label)) {
+                          return label.join(' ');
+                        } else {
+                          return label;
+                        }
+                    },
+                    label: function(context) {
+                        let label = context.dataset.label || '';
+                        if (label) {
+                            label += ': ';
+                        }
+                        if (context.parsed.y !== null && context.chart.config.type !== 'doughnut') {
+                            label += new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' }).format(context.parsed.y);
+                        }
+                        if (context.parsed !== null && context.chart.config.type === 'doughnut') {
+                             label += new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' }).format(context.parsed);
+                        }
+                        return label;
+                    }
+                }
+            }
+        }
+    };
+
+    function destroyChart(chartId) {
+        if (chartInstances[chartId]) {
+            chartInstances[chartId].destroy();
+            delete chartInstances[chartId];
+        }
+    }
+
+    function createOverviewChart() {
+        destroyChart('overviewChart');
+        const ctx = document.getElementById('overviewChart').getContext('2d');
+        chartInstances['overviewChart'] = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Complexo Aquático', 'Piscinas do Sacapeito', 'Naves Desportivas'],
+                datasets: [
+                    {
+                        label: 'Valor Total (€)',
+                        data: [projectData.cpxAquatico.totalValue, projectData.piscinasSacapeito.totalValue, projectData.navesDesportivas.totalValue],
+                        backgroundColor: palette.primary,
+                        borderColor: palette.primary,
+                        borderWidth: 1,
+                        yAxisID: 'y',
+                    },
+                    {
+                        label: 'Duração (Semanas)',
+                        data: [projectData.cpxAquatico.duration, projectData.piscinasSacapeito.duration, projectData.navesDesportivas.duration],
+                        backgroundColor: palette.secondary,
+                        borderColor: palette.secondary,
+                        borderWidth: 1,
+                        yAxisID: 'y1',
+                    }
+                ]
+            },
+            options: {
+                ...defaultChartOptions,
+                scales: {
+                    y: {
+                        type: 'linear',
+                        display: true,
+                        position: 'left',
+                        title: { display: true, text: 'Valor Total (€)' }
+                    },
+                    y1: {
+                        type: 'linear',
+                        display: true,
+                        position: 'right',
+                        title: { display: true, text: 'Duração (Semanas)' },
+                        grid: { drawOnChartArea: false }
+                    }
+                }
+            }
+        });
+    }
+
+    function createBudgetData(projectKey) {
+        const data = projectData[projectKey].budget;
+        return {
+            labels: data.map(d => d.label),
+            datasets: [{
+                data: data.map(d => d.value),
+                backgroundColor: palette.backgrounds,
+                hoverOffset: 4
+            }]
+        };
+    }
+
+    function createGanttData(projectKey) {
+        const data = projectData[projectKey].gantt;
+        return {
+            labels: data.map(d => d.label),
+            datasets: [{
+                label: 'Duração',
+                data: data.map(d => [d.start, d.end]),
+                backgroundColor: palette.backgrounds,
+                borderColor: 'white',
+                borderWidth: 1,
+                barPercentage: 0.6,
+                categoryPercentage: 0.8
+            }]
+        };
+    }
+    
+    function createFinancialData(projectKey) {
+        const monthlyData = projectData[projectKey].financial;
+        const cumulativeData = monthlyData.reduce((acc, val, i) => {
+            acc.push((acc[i-1] || 0) + val);
+            return acc;
+        }, []);
+
+        return {
+            labels: monthlyData.map((_, i) => `Mês ${i + 1}`),
+            datasets: [{
+                label: 'Valor Mensal (€)',
+                data: monthlyData,
+                borderColor: palette.primary,
+                backgroundColor: palette.primaryLight,
+                fill: true,
+                tension: 0.1,
+                yAxisID: 'y',
+            }, {
+                label: 'Valor Acumulado (€)',
+                data: cumulativeData,
+                borderColor: palette.secondary,
+                backgroundColor: 'transparent',
+                type: 'line',
+                tension: 0.1,
+                yAxisID: 'y',
+            }]
+        };
+    }
+
+    function createChartsForProject(projectKey) {
+        const budgetChartId = `budgetChart${projectKey.charAt(0).toUpperCase() + projectKey.slice(1)}`;
+        const ganttChartId = `ganttChart${projectKey.charAt(0).toUpperCase() + projectKey.slice(1)}`;
+        const financialChartId = `financialChart${projectKey.charAt(0).toUpperCase() + projectKey.slice(1)}`;
+
+        destroyChart(budgetChartId);
+        destroyChart(ganttChartId);
+        destroyChart(financialChartId);
+
+        const budgetCtx = document.getElementById(budgetChartId).getContext('2d');
+        chartInstances[budgetChartId] = new Chart(budgetCtx, { type: 'doughnut', data: createBudgetData(projectKey), options: defaultChartOptions });
+
+        const ganttCtx = document.getElementById(ganttChartId).getContext('2d');
+        chartInstances[ganttChartId] = new Chart(ganttCtx, {
+            type: 'bar',
+            data: createGanttData(projectKey),
+            options: {
+                ...defaultChartOptions,
+                indexAxis: 'y',
+                scales: { x: { stacked: false, title: { display: true, text: 'Semanas' } } },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                let item = context.dataset.data[context.dataIndex];
+                                return `Semana ${item[0]} a ${item[1]}`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        
+        const financialCtx = document.getElementById(financialChartId).getContext('2d');
+        chartInstances[financialChartId] = new Chart(financialCtx, {
+            type: 'bar',
+            data: createFinancialData(projectKey),
+            options: {
+                ...defaultChartOptions,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: { display: true, text: 'Valor (€)' }
+                    }
+                }
+            }
+        });
+    }
+
+    function changeTab(tabId) {
+        const tabs = ['cpxAquatico', 'piscinasSacapeito', 'navesDesportivas'];
+        tabs.forEach(id => {
+            const content = document.getElementById(`content-${id}`);
+            const tab = document.getElementById(`tab-${id}`);
+            if (id === tabId) {
+                content.classList.remove('hidden');
+                tab.classList.add('tab-active');
+                tab.classList.remove('text-gray-500', 'hover:text-gray-700', 'hover:border-gray-300');
+            } else {
+                content.classList.add('hidden');
+                tab.classList.remove('tab-active');
+                tab.classList.add('text-gray-500', 'hover:text-gray-700', 'hover:border-gray-300');
+            }
+        });
+    }
+
+    function showPasswordScreen() {
+        const coverPage = document.getElementById('cover-page');
+        const passwordPage = document.getElementById('password-page');
+        coverPage.classList.add('opacity-0');
+        setTimeout(() => {
+            coverPage.classList.add('hidden');
+            passwordPage.classList.remove('hidden');
+            setTimeout(() => {
+                 passwordPage.classList.remove('opacity-0');
+            }, 50);
+        }, 500);
+    }
+
+    function checkPassword() {
+        const passwordInput = document.getElementById('password-input');
+        const passwordError = document.getElementById('password-error');
+        const passwordPage = document.getElementById('password-page');
+        const mainContent = document.getElementById('main-content');
+        if (passwordInput.value === 'CCENERGIA2025') {
+            passwordError.classList.add('hidden');
+            passwordPage.classList.add('opacity-0');
+            setTimeout(() => {
+                passwordPage.classList.add('hidden');
+                mainContent.classList.remove('hidden');
+                setTimeout(() => {
+                     mainContent.classList.remove('opacity-0');
+                }, 50);
+            }, 500);
+        } else {
+            passwordError.classList.remove('hidden');
+            passwordInput.value = '';
+        }
+    }
+    
+    function showCover() {
+        const coverPage = document.getElementById('cover-page');
+        const mainContent = document.getElementById('main-content');
+        const passwordPage = document.getElementById('password-page');
+        const passwordInput = document.getElementById('password-input');
+        const passwordError = document.getElementById('password-error');
+
+        mainContent.classList.add('opacity-0');
+        passwordPage.classList.add('opacity-0');
+
+        setTimeout(() => {
+            mainContent.classList.add('hidden');
+            passwordPage.classList.add('hidden');
+            passwordInput.value = '';
+            passwordError.classList.add('hidden');
+            coverPage.classList.remove('hidden');
+            setTimeout(() => {
+                coverPage.classList.remove('opacity-0');
+            }, 50);
+        }, 500);
+    }
+
+    window.onload = () => {
+        createOverviewChart();
+        createChartsForProject('cpxAquatico');
+        createChartsForProject('piscinasSacapeito');
+        createChartsForProject('navesDesportivas');
+        document.getElementById('password-input').addEventListener('keyup', function(event) {
+            if (event.key === 'Enter') {
+                checkPassword();
+            }
+        });
+    };
+
+</script>
+</body>
+</html>
